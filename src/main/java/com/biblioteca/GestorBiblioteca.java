@@ -1,5 +1,7 @@
 package com.biblioteca;
 
+import com.biblioteca.repositorio.Repositorio;
+import com.biblioteca.repositorio.RepositorioEnMemoria;
 import com.biblioteca.servicio.CalculadoraMulta;
 
 import java.util.ArrayList;
@@ -10,15 +12,16 @@ import java.util.Random;
 
 // =====================================================================
 // Refactor en progreso. El switch sobre String fue reemplazado por
-// polimorfismo (issues #2, #3, #5). Aun quedan por resolver: duplicacion
-// de multa (#6), acoplamiento/DIP (#12), seguridad (#7, #8, #9, #10) y la
+// polimorfismo (issues #2, #3, #5) y la duplicacion de multa por
+// CalculadoraMulta (#6). El almacenamiento se accede via la abstraccion
+// Repositorio (#12). Pendientes: seguridad (#7, #8, #9, #10) y la
 // extraccion del servicio de prestamo con validaciones (#1, #4, #11).
 // =====================================================================
 public class GestorBiblioteca {
 
-    public List<Miembro> miembros = new ArrayList<>();
-    public List<Material> materiales = new ArrayList<>();
-    public Map<String, List<String>> prestamos = new HashMap<>(); // idMiembro -> lista de idMaterial
+    private final Repositorio<Miembro> repoMiembros;
+    private final Repositorio<Material> repoMateriales;
+    private final Map<String, List<String>> prestamos = new HashMap<>(); // idMiembro -> lista de idMaterial
 
     // Credenciales hardcodeadas (issue #7 pendiente).
     public String adminUser = "admin";
@@ -29,13 +32,23 @@ public class GestorBiblioteca {
 
     private final CalculadoraMulta calculadoraMulta = new CalculadoraMulta();
 
+    public GestorBiblioteca() {
+        this(new RepositorioEnMemoria<>(), new RepositorioEnMemoria<>());
+    }
+
+    // Inyeccion de dependencias: permite sustituir el almacenamiento.
+    public GestorBiblioteca(Repositorio<Miembro> repoMiembros, Repositorio<Material> repoMateriales) {
+        this.repoMiembros = repoMiembros;
+        this.repoMateriales = repoMateriales;
+    }
+
     public void registrarMiembro(Miembro m) {
-        miembros.add(m);
+        repoMiembros.guardar(m);
         prestamos.put(m.getId(), new ArrayList<>());
     }
 
     public void registrarMaterial(Material x) {
-        materiales.add(x);
+        repoMateriales.guardar(x);
     }
 
     public String generarId() {
@@ -43,8 +56,8 @@ public class GestorBiblioteca {
     }
 
     public boolean prestar(String idMiembro, String idMaterial) {
-        Miembro m = buscarMiembro(idMiembro);
-        Material x = buscarMaterial(idMaterial);
+        Miembro m = repoMiembros.buscarPorId(idMiembro).orElse(null);
+        Material x = repoMateriales.buscarPorId(idMaterial).orElse(null);
 
         if (x.estaPrestado()) {
             return false;
@@ -59,8 +72,8 @@ public class GestorBiblioteca {
     }
 
     public double devolver(String idMiembro, String idMaterial, int diasRetraso) {
-        Miembro m = buscarMiembro(idMiembro);
-        Material x = buscarMaterial(idMaterial);
+        Miembro m = repoMiembros.buscarPorId(idMiembro).orElse(null);
+        Material x = repoMateriales.buscarPorId(idMaterial).orElse(null);
 
         x.marcarDisponible();
         prestamos.get(idMiembro).remove(idMaterial);
@@ -76,23 +89,5 @@ public class GestorBiblioteca {
             return true;
         }
         return false;
-    }
-
-    private Miembro buscarMiembro(String idMiembro) {
-        for (Miembro m : miembros) {
-            if (m.getId().equals(idMiembro)) {
-                return m;
-            }
-        }
-        return null;
-    }
-
-    private Material buscarMaterial(String idMaterial) {
-        for (Material x : materiales) {
-            if (x.getId().equals(idMaterial)) {
-                return x;
-            }
-        }
-        return null;
     }
 }
