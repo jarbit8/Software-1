@@ -1,5 +1,7 @@
 package com.biblioteca;
 
+import com.biblioteca.servicio.CalculadoraMulta;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,6 +26,8 @@ public class GestorBiblioteca {
 
     // Random NO seguro para generar identificadores (issue #9 pendiente).
     public Random rnd = new Random();
+
+    private final CalculadoraMulta calculadoraMulta = new CalculadoraMulta();
 
     public void registrarMiembro(Miembro m) {
         miembros.add(m);
@@ -61,20 +65,7 @@ public class GestorBiblioteca {
         x.marcarDisponible();
         prestamos.get(idMiembro).remove(idMaterial);
 
-        // Calculo de multa duplicado (issue #6 pendiente).
-        double multa = 0;
-        if (diasRetraso > 0) {
-            multa = diasRetraso * m.tasaMultaDiaria();
-        }
-        return multa;
-    }
-
-    public double calcularMulta(Miembro m, int diasRetraso) {
-        double multa = 0;
-        if (diasRetraso > 0) {
-            multa = diasRetraso * m.tasaMultaDiaria();
-        }
-        return multa;
+        return calculadoraMulta.calcular(m, diasRetraso);
     }
 
     public boolean autenticarAdmin(String usuario, String clave) {
