@@ -1,16 +1,16 @@
 package com.biblioteca;
 
-// Demo de uso del sistema de biblioteca (version legada).
+// Demo de uso del sistema de biblioteca.
 public class Main {
     public static void main(String[] args) {
         GestorBiblioteca gestor = new GestorBiblioteca();
 
-        gestor.registrarMiembro(new Miembro("M1", "Ana", "ESTUDIANTE", "1234"));
-        gestor.registrarMiembro(new Miembro("M2", "Luis", "DOCENTE", "abcd"));
+        gestor.registrarMiembro(new MiembroEstudiante("M1", "Ana", "1234"));
+        gestor.registrarMiembro(new MiembroDocente("M2", "Luis", "abcd"));
 
-        gestor.registrarMaterial(new Material("L1", "Clean Code", "LIBRO"));
-        gestor.registrarMaterial(new Material("R1", "Nature", "REVISTA"));
-        gestor.registrarMaterial(new Material("D1", "Refactoring Talk", "DVD"));
+        gestor.registrarMaterial(new Libro("L1", "Clean Code"));
+        gestor.registrarMaterial(new Revista("R1", "Nature"));
+        gestor.registrarMaterial(new Dvd("D1", "Refactoring Talk"));
 
         gestor.prestar("M1", "L1");
         gestor.prestar("M1", "R1");

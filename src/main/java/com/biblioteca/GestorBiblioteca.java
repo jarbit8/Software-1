@@ -7,9 +7,10 @@ import java.util.Map;
 import java.util.Random;
 
 // =====================================================================
-// GOD CLASS: esta clase hace de TODO (registro, prestamos, devoluciones,
-// multas, autenticacion, generacion de ids). Viola el SRP.
-// Contiene multiples code smells, bugs y vulnerabilidades a proposito.
+// Refactor en progreso. El switch sobre String fue reemplazado por
+// polimorfismo (issues #2, #3, #5). Aun quedan por resolver: duplicacion
+// de multa (#6), acoplamiento/DIP (#12), seguridad (#7, #8, #9, #10) y la
+// extraccion del servicio de prestamo con validaciones (#1, #4, #11).
 // =====================================================================
 public class GestorBiblioteca {
 
@@ -17,16 +18,16 @@ public class GestorBiblioteca {
     public List<Material> materiales = new ArrayList<>();
     public Map<String, List<String>> prestamos = new HashMap<>(); // idMiembro -> lista de idMaterial
 
-    // Credenciales hardcodeadas (vulnerabilidad).
+    // Credenciales hardcodeadas (issue #7 pendiente).
     public String adminUser = "admin";
     public String adminPass = "admin123";
 
-    // Random NO seguro para generar identificadores (vulnerabilidad).
+    // Random NO seguro para generar identificadores (issue #9 pendiente).
     public Random rnd = new Random();
 
     public void registrarMiembro(Miembro m) {
         miembros.add(m);
-        prestamos.put(m.id, new ArrayList<>());
+        prestamos.put(m.getId(), new ArrayList<>());
     }
 
     public void registrarMaterial(Material x) {
@@ -34,124 +35,73 @@ public class GestorBiblioteca {
     }
 
     public String generarId() {
-        // Id predecible basado en Random no seguro.
         return "ID" + rnd.nextInt(99999);
     }
 
-    // Metodo largo, con switch sobre String (tipo), numeros magicos,
-    // condicionales anidados y logica duplicada. Hace demasiadas cosas.
     public boolean prestar(String idMiembro, String idMaterial) {
-        Miembro m = null;
-        for (int i = 0; i < miembros.size(); i++) {
-            if (miembros.get(i).id.equals(idMiembro)) {
-                m = miembros.get(i);
-            }
-        }
-        Material x = null;
-        for (int i = 0; i < materiales.size(); i++) {
-            if (materiales.get(i).id.equals(idMaterial)) {
-                x = materiales.get(i);
-            }
-        }
+        Miembro m = buscarMiembro(idMiembro);
+        Material x = buscarMaterial(idMaterial);
 
-        // Sin validaciones de null adecuadas (bug / confiabilidad).
-        if (x.prestado == true) {
-            System.out.println("El material ya esta prestado");
+        if (x.estaPrestado()) {
             return false;
         }
-
-        // Limite de prestamos segun el tipo (switch sobre String + numeros magicos).
-        int limite = 0;
-        if (m.tipo.equals("ESTUDIANTE")) {
-            limite = 3;
-        } else if (m.tipo.equals("DOCENTE")) {
-            limite = 5;
-        } else if (m.tipo.equals("REGULAR")) {
-            limite = 2;
-        } else {
-            limite = 1;
-        }
-
         List<String> lista = prestamos.get(idMiembro);
-        if (lista.size() >= limite) {
-            System.out.println("El miembro alcanzo su limite de prestamos");
+        if (lista.size() >= m.limitePrestamos()) {
             return false;
         }
-
-        // Dias de prestamo segun el tipo de material (otro switch sobre String).
-        int dias = 0;
-        if (x.tipo.equals("LIBRO")) {
-            dias = 14;
-        } else if (x.tipo.equals("REVISTA")) {
-            dias = 7;
-        } else if (x.tipo.equals("DVD")) {
-            dias = 3;
-        } else {
-            dias = 1;
-        }
-
-        x.prestado = true;
+        x.marcarPrestado();
         lista.add(idMaterial);
-        System.out.println("Prestado " + x.titulo + " por " + dias + " dias");
         return true;
     }
 
-    // Metodo con logica de multa DUPLICADA respecto a calcularMulta().
     public double devolver(String idMiembro, String idMaterial, int diasRetraso) {
-        Miembro m = null;
-        for (int i = 0; i < miembros.size(); i++) {
-            if (miembros.get(i).id.equals(idMiembro)) {
-                m = miembros.get(i);
-            }
-        }
-        Material x = null;
-        for (int i = 0; i < materiales.size(); i++) {
-            if (materiales.get(i).id.equals(idMaterial)) {
-                x = materiales.get(i);
-            }
-        }
+        Miembro m = buscarMiembro(idMiembro);
+        Material x = buscarMaterial(idMaterial);
 
-        x.prestado = false;
+        x.marcarDisponible();
         prestamos.get(idMiembro).remove(idMaterial);
 
-        // Calculo de multa duplicado (numeros magicos y switch sobre String).
+        // Calculo de multa duplicado (issue #6 pendiente).
         double multa = 0;
         if (diasRetraso > 0) {
-            if (m.tipo.equals("ESTUDIANTE")) {
-                multa = diasRetraso * 1.0;
-            } else if (m.tipo.equals("DOCENTE")) {
-                multa = diasRetraso * 0.5;
-            } else if (m.tipo.equals("REGULAR")) {
-                multa = diasRetraso * 2.0;
-            }
+            multa = diasRetraso * m.tasaMultaDiaria();
         }
         return multa;
     }
 
-    // Logica de multa DUPLICADA (igual que dentro de devolver()).
-    public double calcularMulta(String tipoMiembro, int diasRetraso) {
+    public double calcularMulta(Miembro m, int diasRetraso) {
         double multa = 0;
         if (diasRetraso > 0) {
-            if (tipoMiembro.equals("ESTUDIANTE")) {
-                multa = diasRetraso * 1.0;
-            } else if (tipoMiembro.equals("DOCENTE")) {
-                multa = diasRetraso * 0.5;
-            } else if (tipoMiembro.equals("REGULAR")) {
-                multa = diasRetraso * 2.0;
-            }
+            multa = diasRetraso * m.tasaMultaDiaria();
         }
         return multa;
     }
 
-    // Autenticacion con credenciales hardcodeadas y comparacion en texto plano.
     public boolean autenticarAdmin(String usuario, String clave) {
         if (usuario == adminUser && clave == adminPass) {
             return true;
         }
-        // Bug sutil: usa == para comparar Strings.
         if (usuario.equals(adminUser) && clave.equals(adminPass)) {
             return true;
         }
         return false;
+    }
+
+    private Miembro buscarMiembro(String idMiembro) {
+        for (Miembro m : miembros) {
+            if (m.getId().equals(idMiembro)) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    private Material buscarMaterial(String idMaterial) {
+        for (Material x : materiales) {
+            if (x.getId().equals(idMaterial)) {
+                return x;
+            }
+        }
+        return null;
     }
 }

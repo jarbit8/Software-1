@@ -1,16 +1,40 @@
 package com.biblioteca;
 
-// Clase de datos anemica. El "tipo" se guarda como String (Primitive Obsession).
-public class Material {
-    public String id;
-    public String titulo;
-    public String tipo; // "LIBRO", "REVISTA", "DVD"
-    public boolean prestado;
+// Entidad de dominio. Los dias de prestamo, que antes se decidian con un switch
+// sobre un String, ahora se resuelven por polimorfismo en las subclases.
+public abstract class Material implements Identificable {
 
-    public Material(String id, String titulo, String tipo) {
+    private final String id;
+    private final String titulo;
+    private boolean prestado;
+
+    protected Material(String id, String titulo) {
         this.id = id;
         this.titulo = titulo;
-        this.tipo = tipo;
         this.prestado = false;
+    }
+
+    /** Cantidad de dias de prestamo permitidos para este tipo de material. */
+    public abstract int diasPrestamo();
+
+    public boolean estaPrestado() {
+        return prestado;
+    }
+
+    public void marcarPrestado() {
+        this.prestado = true;
+    }
+
+    public void marcarDisponible() {
+        this.prestado = false;
+    }
+
+    @Override
+    public String getId() {
+        return id;
+    }
+
+    public String getTitulo() {
+        return titulo;
     }
 }
